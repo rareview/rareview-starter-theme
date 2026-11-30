@@ -57,6 +57,9 @@ const PROCESSABLE_EXTENSIONS = new Set([
 	'.txt', '.html',
 ]);
 
+// Extensionless files to process (extname() returns '' for dotfiles like .gitignore)
+const PROCESSABLE_FILES = new Set(['.gitignore', '.deployignore', '.distignore', '.gitattributes']);
+
 // Directories to skip
 const SKIP_DIRS = new Set([
 	'node_modules', 'vendor', '.git', 'dist',
@@ -126,7 +129,8 @@ async function collectFiles(dir, files = []) {
 			}
 		} else if (entry.isFile()) {
 			const ext = extname(entry.name);
-			if (PROCESSABLE_EXTENSIONS.has(ext) && !SKIP_FILES.has(entry.name)) {
+			const processable = PROCESSABLE_EXTENSIONS.has(ext) || PROCESSABLE_FILES.has(entry.name);
+			if (processable && !SKIP_FILES.has(entry.name)) {
 				files.push(fullPath);
 			}
 		}
@@ -310,6 +314,7 @@ function getInstallCommands(slug) {
 		['npm', ['--prefix', themePath, 'install'], `npm --prefix ${themePath} install`],
 		['composer', ['install'], 'composer install'],
 		['composer', ['install', '-d', themePath], `composer install -d ${themePath}`],
+		['npm', ['run', 'format:js'], 'npm run format:js'],
 		['npm', ['run', 'build'], 'npm run build'],
 	];
 }
@@ -554,7 +559,7 @@ async function main() {
 				.join(' and ');
 
 			const runInstall = await rl.question(
-				'  Run npm install, composer install and npm run build now? (y/N) ',
+				'  Run npm install, composer install, format and build now? (y/N) ',
 			);
 			const didInstall = runInstall.trim().toLowerCase() === 'y';
 			if (didInstall) {
