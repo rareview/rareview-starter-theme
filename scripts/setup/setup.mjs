@@ -17,7 +17,7 @@
 
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout, argv, exit } from 'node:process';
-import { readdir, readFile, writeFile, rename, stat } from 'node:fs/promises';
+import { readdir, readFile, writeFile, rename, stat, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, extname, resolve, dirname } from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -33,6 +33,7 @@ const IS_VIP = existsSync(VIP_THEMES_DIR) && !existsSync(STD_THEMES_DIR);
 const THEMES_BASE = IS_VIP ? VIP_THEMES_DIR : STD_THEMES_DIR;
 const THEME_REL = IS_VIP ? 'themes' : 'wp-content/themes';
 const THEME_DIR = join(THEMES_BASE, 'rv-starter');
+const STARTER_REPO_URL = 'https://github.com/rareview/rareview-starter-theme';
 
 // CLI flags
 const args = argv.slice(2);
@@ -189,23 +190,41 @@ async function checkPrerequisites() {
 /**
  * Clean up README.md — remove Step 0 section.
  */
-async function cleanupReadme(readmePath) {
+async function cleanupReadme(readmePath, { name, description }) {
+	let content;
 	try {
-		let content = await readFile(readmePath, 'utf-8');
-
-		// Remove everything from "## Step 0" through the separator line
-		const step0Regex = /## Step 0:[\s\S]*?_{3,}\n*/;
-		if (step0Regex.test(content)) {
-			content = content.replace(step0Regex, '');
-			if (!DRY_RUN) {
-				await writeFile(readmePath, content, 'utf-8');
-			}
-			return true;
-		}
+		content = await readFile(readmePath, 'utf-8');
 	} catch {
-		// README might not exist
+		return false; // README might not exist
 	}
-	return false;
+
+	const original = content;
+
+	// Remove the maintainer note explaining the markers (first HTML comment mentioning them).
+	content = content.replace(/^<!--(?:(?!-->)[\s\S])*starter-theme-only(?:(?!-->)[\s\S])*-->\n*/, '');
+
+	// Remove every starter-theme-only block (markers included).
+	content = content.replace(/<!-- starter-theme-only:start -->[\s\S]*?<!-- starter-theme-only:end -->\n*/g, '');
+
+	// Legacy: remove "## Step 0" section through the separator line.
+	content = content.replace(/## Step 0:[\s\S]*?_{3,}\n*/, '');
+
+	if (content === original) {
+		return false;
+	}
+
+	// Project title + description on top, starter credit at the end.
+	const credit = `Built with [Rareview Starter Theme](${STARTER_REPO_URL}).`;
+	content = `# ${name}\n\n${description}\n\n${content.trimStart()}`;
+	if (!content.includes(credit)) {
+		content = `${content.trimEnd()}\n\n---\n\n${credit}\n`;
+	}
+
+	if (!DRY_RUN) {
+		await writeFile(readmePath, content, 'utf-8');
+		await rm(join(ROOT, '.local', 'docs', 'rv-starter-theme-banner.jpg'), { force: true });
+	}
+	return true;
 }
 
 /**
@@ -485,9 +504,9 @@ async function main() {
 		// Step 6: Clean up README
 		console.log(color.bold('\n  Cleaning up README...\n'));
 		const readmePath = join(ROOT, 'README.md');
-		const cleaned = await cleanupReadme(readmePath);
+		const cleaned = await cleanupReadme(readmePath, { name, description });
 		if (cleaned) {
-			console.log(`    ${color.green('\u2713')} Removed Step 0 section from README.md`);
+			console.log(`    ${color.green('\u2713')} Removed starter-theme-only sections from README.md`);
 		}
 
 		// Step 7: Generate AGENTS.md
