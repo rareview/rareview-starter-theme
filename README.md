@@ -1,3 +1,9 @@
+<!--
+	Sections between `starter-theme-only:start` and `starter-theme-only:end` describe the starter theme itself.
+	`npm run setup` removes them, sets the project title and description, and adds a credit line at the end.
+	Everything outside these markers is kept in the project README.
+-->
+<!-- starter-theme-only:start -->
 # Rareview Starter Theme
 
 ![Rareview Starter Theme Banner](.local/docs/rv-starter-theme-banner.jpg)
@@ -16,6 +22,7 @@ Modern WordPress starter theme for fast, scalable builds.
 - Built with SEO and accessibility in mind
 - Translation-ready
 - And much more!
+<!-- starter-theme-only:end -->
 
 ## Requirements
 
@@ -25,6 +32,7 @@ Modern WordPress starter theme for fast, scalable builds.
 - [Lando](https://lando.dev) v3.25.6+ (recommended)
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Mac/Windows)
 
+<!-- starter-theme-only:start -->
 ## Clone a Repo
 
 First, create a new repository from one of the options below and clone it to your local machine:
@@ -54,10 +62,11 @@ For CI or non-interactive use: `npm run setup -- --yes`
 To preview changes: `npm run setup -- --dry-run`
 
 <hr>
+<!-- starter-theme-only:end -->
 
 ## Global Styles Setup
 
-This starter theme relies on theme.json variables and SCSS variables and mixins to set up global styles.
+This theme relies on theme.json variables and SCSS variables and mixins to set up global styles.
 Run the design-system CLI command to choose how you want to configure them:
 
 ```bash
