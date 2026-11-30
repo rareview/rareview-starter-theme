@@ -24,7 +24,7 @@ npm run build
 lando start
 
 # 5. Visit your local site
-open http://{your-slug}.local
+open http://rv-starter.local
 ```
 
 Login: `lando` / `password`
