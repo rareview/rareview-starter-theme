@@ -314,6 +314,7 @@ function getInstallCommands(slug) {
 		['npm', ['--prefix', themePath, 'install'], `npm --prefix ${themePath} install`],
 		['composer', ['install'], 'composer install'],
 		['composer', ['install', '-d', themePath], `composer install -d ${themePath}`],
+		['npm', ['run', 'format:js'], 'npm run format:js'],
 		['npm', ['run', 'build'], 'npm run build'],
 	];
 }
@@ -558,7 +559,7 @@ async function main() {
 				.join(' and ');
 
 			const runInstall = await rl.question(
-				'  Run npm install, composer install and npm run build now? (y/N) ',
+				'  Run npm install, composer install, format and build now? (y/N) ',
 			);
 			const didInstall = runInstall.trim().toLowerCase() === 'y';
 			if (didInstall) {
