@@ -104,6 +104,13 @@ async function ask(rl, question, defaultValue) {
 }
 
 /**
+ * Normalize a URL answer to a bare host (strip protocol and trailing slashes).
+ */
+function toHost(url) {
+	return url.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+}
+
+/**
  * Recursively collect all processable files.
  */
 async function collectFiles(dir, files = []) {
@@ -318,13 +325,13 @@ function runCommands(commands) {
 /**
  * Print manual next steps (only the groups that were not run).
  */
-function printManualSteps(slug, { install = true, env = true } = {}) {
+function printManualSteps(slug, localUrl, { install = true, env = true } = {}) {
 	const steps = [
 		...(install ? getInstallCommands(slug).map(([, , label]) => color.cyan(label)) : []),
 		...(env ? getEnvCommands({ manual: true }).map(([, , label]) => color.cyan(label)) : []),
 	];
 	if (!IS_VIP) {
-		steps.push(`Visit ${color.cyan(`http://${slug}.local`)}`);
+		steps.push(`Visit ${color.cyan(`http://${localUrl}`)}`);
 	}
 
 	console.log(color.bold('\n  Next steps:\n'));
@@ -370,8 +377,8 @@ async function main() {
 		const namespace = await ask(rl, 'PHP namespace (PascalCase):', derived.namespace);
 		const constant = await ask(rl, 'Constant prefix (UPPER_SNAKE):', derived.constant);
 		const snake = await ask(rl, 'Snake case prefix:', derived.snake);
-		const localUrl = await ask(rl, 'Local development URL:', `${slug}.local`);
-		const productionUrl = await ask(rl, 'Production URL:', `${slug}.com`);
+		const localUrl = toHost(await ask(rl, 'Local development URL:', `${slug}.local`));
+		const productionUrl = toHost(await ask(rl, 'Production URL:', `${slug}.com`));
 		const description = await ask(rl, 'Project description:', `${name} WordPress Theme`);
 
 		console.log('');
@@ -399,6 +406,7 @@ async function main() {
 			['rv-starter-theme', `${slug}-theme`],
 			['RVStarterTheme', `${namespace}Theme`],
 			['RV_STARTER_THEME', `${constant}_THEME`],
+			['www.rv-starter.com', productionUrl],
 			['rv-starter.com', productionUrl],
 			['rv-starter.local', localUrl],
 			['rv-starter-lando', `${slug}-lando`],
@@ -544,12 +552,12 @@ async function main() {
 			}
 
 			if (!didInstall || !didEnv) {
-				printManualSteps(slug, { install: !didInstall, env: !didEnv });
+				printManualSteps(slug, localUrl, { install: !didInstall, env: !didEnv });
 			} else if (!IS_VIP) {
-				console.log(`\n    Visit ${color.cyan(`http://${slug}.local`)}`);
+				console.log(`\n    Visit ${color.cyan(`http://${localUrl}`)}`);
 			}
 		} else {
-			printManualSteps(slug);
+			printManualSteps(slug, localUrl);
 		}
 
 		console.log('');
