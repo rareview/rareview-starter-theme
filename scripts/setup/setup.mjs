@@ -57,6 +57,9 @@ const PROCESSABLE_EXTENSIONS = new Set([
 	'.txt', '.html',
 ]);
 
+// Extensionless files to process (extname() returns '' for dotfiles like .gitignore)
+const PROCESSABLE_FILES = new Set(['.gitignore', '.deployignore', '.distignore', '.gitattributes']);
+
 // Directories to skip
 const SKIP_DIRS = new Set([
 	'node_modules', 'vendor', '.git', 'dist',
@@ -126,7 +129,8 @@ async function collectFiles(dir, files = []) {
 			}
 		} else if (entry.isFile()) {
 			const ext = extname(entry.name);
-			if (PROCESSABLE_EXTENSIONS.has(ext) && !SKIP_FILES.has(entry.name)) {
+			const processable = PROCESSABLE_EXTENSIONS.has(ext) || PROCESSABLE_FILES.has(entry.name);
+			if (processable && !SKIP_FILES.has(entry.name)) {
 				files.push(fullPath);
 			}
 		}
