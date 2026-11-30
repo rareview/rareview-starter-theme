@@ -275,20 +275,60 @@ function runCommand(command, commandArgs, options = {}) {
 }
 
 /**
- * Print manual next steps.
+ * Install commands (npm + composer + build), as [command, args, label] tuples.
  */
-function printManualSteps(slug) {
-	console.log(color.bold('\n  Next steps:\n'));
-	console.log(`    1. ${color.cyan('npm install')}`);
-	console.log(`    2. ${color.cyan(`npm --prefix ${THEME_REL}/${slug} install`)}`);
-	console.log(`    3. ${color.cyan('npm run build')}`);
-	if (IS_VIP) {
-		console.log(`    4. ${color.cyan('npm run env:init')}`);
-		console.log(`    5. ${color.cyan('npm run env:start')}`);
-	} else {
-		console.log(`    4. ${color.cyan('lando start')}`);
-		console.log(`    5. Visit ${color.cyan(`http://${slug}.local`)}`);
+function getInstallCommands(slug) {
+	const themePath = `${THEME_REL}/${slug}`;
+	return [
+		['npm', ['install'], 'npm install'],
+		['npm', ['--prefix', themePath, 'install'], `npm --prefix ${themePath} install`],
+		['composer', ['install'], 'composer install'],
+		['composer', ['install', '-d', themePath], `composer install -d ${themePath}`],
+		['npm', ['run', 'build'], 'npm run build'],
+	];
+}
+
+/**
+ * Environment start commands, as [command, args, label] tuples.
+ * With `manual`, includes the follow-up steps the prompt does not run.
+ */
+function getEnvCommands({ manual = false } = {}) {
+	if (!IS_VIP) {
+		return [['lando', ['start'], 'lando start']];
 	}
+	const commands = [['npm', ['run', 'env:init'], 'npm run env:init']];
+	if (manual) {
+		commands.push(['npm', ['run', 'env:start'], 'npm run env:start']);
+	}
+	return commands;
+}
+
+/**
+ * Run a list of [command, args, label] tuples, warning on failure.
+ */
+function runCommands(commands) {
+	commands.forEach(([command, commandArgs, label], index) => {
+		console.log(color.dim(`${index ? '\n' : ''}    Running: ${label}`));
+		if (!runCommand(command, commandArgs)) {
+			console.log(color.yellow(`    Failed. You may need to run ${label} manually.`));
+		}
+	});
+}
+
+/**
+ * Print manual next steps (only the groups that were not run).
+ */
+function printManualSteps(slug, { install = true, env = true } = {}) {
+	const steps = [
+		...(install ? getInstallCommands(slug).map(([, , label]) => color.cyan(label)) : []),
+		...(env ? getEnvCommands({ manual: true }).map(([, , label]) => color.cyan(label)) : []),
+	];
+	if (!IS_VIP) {
+		steps.push(`Visit ${color.cyan(`http://${slug}.local`)}`);
+	}
+
+	console.log(color.bold('\n  Next steps:\n'));
+	steps.forEach((step, index) => console.log(`    ${index + 1}. ${step}`));
 }
 
 /**
@@ -478,45 +518,35 @@ async function main() {
 			exit(0);
 		}
 
-		// Step 10: Optional install + environment start
+		// Step 10: Optional install (npm + composer + build), then environment start.
+		// Asked separately: many developers run these in different terminals
+		// (e.g. npm/composer in the IDE, Lando in a system terminal).
 		if (!AUTO_YES) {
-			const prompt = IS_VIP
-				? '  Run npm install and npm run env:init now? (y/N) '
-				: '  Run npm install and lando start now? (y/N) ';
+			const envLabel = getEnvCommands()
+				.map(([, , label]) => label)
+				.join(' and ');
 
-			const runInstall = await rl.question(prompt);
-
-			if (runInstall.toLowerCase() === 'y') {
+			const runInstall = await rl.question(
+				'  Run npm install, composer install and npm run build now? (y/N) ',
+			);
+			const didInstall = runInstall.trim().toLowerCase() === 'y';
+			if (didInstall) {
 				console.log(color.bold('\n  Installing dependencies...\n'));
+				runCommands(getInstallCommands(slug));
+				console.log('');
+			}
 
-				console.log(color.dim('    Running: npm install'));
-				if (!runCommand('npm', ['install'])) {
-					console.log(color.yellow('    Failed. You may need to run npm install manually.'));
-				}
+			const runEnv = await rl.question(`  Run ${envLabel} now? (y/N) `);
+			const didEnv = runEnv.trim().toLowerCase() === 'y';
+			if (didEnv) {
+				console.log(color.bold('\n  Starting environment...\n'));
+				runCommands(getEnvCommands());
+			}
 
-				console.log(color.dim(`\n    Running: npm --prefix ${THEME_REL}/${slug} install`));
-				if (!runCommand('npm', ['--prefix', `${THEME_REL}/${slug}`, 'install'])) {
-					console.log(color.yellow('    Failed. You may need to install theme dependencies manually.'));
-				}
-
-				console.log(color.dim('\n    Running: npm run build'));
-				if (!runCommand('npm', ['run', 'build'])) {
-					console.log(color.yellow('    Failed. You may need to run the build manually.'));
-				}
-
-				if (IS_VIP) {
-					console.log(color.dim('\n    Running: npm run env:init'));
-					if (!runCommand('npm', ['run', 'env:init'])) {
-						console.log(color.yellow('    Failed. You may need to run npm run env:init manually.'));
-					}
-				} else {
-					console.log(color.dim('\n    Running: lando start'));
-					if (!runCommand('lando', ['start'])) {
-						console.log(color.yellow('    Failed. You may need to run lando start manually.'));
-					}
-				}
-			} else {
-				printManualSteps(slug);
+			if (!didInstall || !didEnv) {
+				printManualSteps(slug, { install: !didInstall, env: !didEnv });
+			} else if (!IS_VIP) {
+				console.log(`\n    Visit ${color.cyan(`http://${slug}.local`)}`);
 			}
 		} else {
 			printManualSteps(slug);

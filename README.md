@@ -48,7 +48,7 @@ This handles all renaming, rebranding, and configuration automatically:
 - Performs case-sensitive find-and-replace across all project files
 - Updates Lando config, deploy scripts, and CI workflows
 - Generates a project-specific `AGENTS.md` for AI-assisted development
-- Optionally runs `npm install` and `lando start`
+- Optionally runs `npm install`, `composer install` and `npm run build`, then asks separately about `lando start`
 
 For CI or non-interactive use: `npm run setup -- --yes`
 To preview changes: `npm run setup -- --dry-run`
